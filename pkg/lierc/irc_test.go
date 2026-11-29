@@ -101,9 +101,11 @@ func TestRegisterAndJoin(t *testing.T) {
 
 	fc := srv.accept(t)
 	fc.expect(t, "CAP LS")
-	fc.send(":s CAP * LS :echo-message message-tags")
+	fc.send(":s CAP * LS :account-tag echo-message message-tags")
+	fc.expect(t, "CAP REQ account-tag")
 	fc.send(":s CAP * ACK :echo-message")
 	fc.send(":s CAP * ACK :message-tags")
+	fc.send(":s CAP * ACK :account-tag")
 	fc.expect(t, "CAP END")
 	fc.send(":s 001 me :Welcome")
 	fc.send(":s 005 me PREFIX=(qov)~@+ NETWORK=Test :are supported")
@@ -148,7 +150,7 @@ func TestRegisterAndJoin(t *testing.T) {
 	}
 	caps := append([]string{}, data.CapsAcked...)
 	sort.Strings(caps)
-	if want := []string{"echo-message", "message-tags"}; !reflect.DeepEqual(caps, want) {
+	if want := []string{"account-tag", "echo-message", "message-tags"}; !reflect.DeepEqual(caps, want) {
 		t.Errorf("CapsAcked %q, want %q", caps, want)
 	}
 	if !c.CapEnabled("echo-message") || c.CapEnabled("sasl") {
@@ -264,6 +266,7 @@ func TestErroneousFallbackShortened(t *testing.T) {
 	}
 	fc.send(":s CAP * ACK :echo-message")
 	fc.send(":s CAP * ACK :message-tags")
+	fc.send(":s CAP * NAK :account-tag") // not offered
 	fc.expect(t, "CAP END")
 	fc.welcome("verylongnic_")
 	waitRegistered(t, c)
@@ -310,6 +313,7 @@ func TestNickInUseAtRegistration(t *testing.T) {
 	}
 	fc.send(":s CAP * ACK :echo-message")
 	fc.send(":s CAP * ACK :message-tags")
+	fc.send(":s CAP * NAK :account-tag") // not offered
 	fc.expect(t, "CAP END")
 	fc.welcome("me__")
 	waitRegistered(t, c)
@@ -344,6 +348,7 @@ func TestNickCutAtRegistration(t *testing.T) {
 	}
 	fc.send(":s CAP * ACK :echo-message")
 	fc.send(":s CAP * ACK :message-tags")
+	fc.send(":s CAP * NAK :account-tag") // not offered
 	fc.expect(t, "CAP END")
 	fc.welcome("ninecha__")
 	waitRegistered(t, c)
@@ -828,6 +833,7 @@ func registerFallback(t *testing.T, fc *fakeConn) {
 	}
 	fc.send(":s CAP * ACK :echo-message")
 	fc.send(":s CAP * ACK :message-tags")
+	fc.send(":s CAP * NAK :account-tag") // not offered
 	fc.expect(t, "CAP END")
 	fc.welcome("me_")
 }
@@ -1103,6 +1109,7 @@ func TestNickResetOnReconnect(t *testing.T) {
 	}
 	fc.send(":s CAP * ACK :echo-message")
 	fc.send(":s CAP * ACK :message-tags")
+	fc.send(":s CAP * NAK :account-tag") // not offered
 	fc.expect(t, "CAP END")
 	fc.welcome("me")
 	waitRegistered(t, c)
@@ -1122,6 +1129,7 @@ func TestAckedCapsWhileRegistered(t *testing.T) {
 	fc.send(":s CAP * LS :echo-message message-tags")
 	fc.send(":s CAP * ACK :echo-message")
 	fc.send(":s CAP * ACK :message-tags")
+	fc.send(":s CAP * NAK :account-tag") // not offered
 	fc.expect(t, "CAP END")
 	fc.send(":s 001 me :Welcome")
 	d.waitEvent(t, "001")
@@ -1198,6 +1206,7 @@ func TestRegisteredAfterSetup(t *testing.T) {
 	fc.send(":s CAP * LS :echo-message message-tags")
 	fc.send(":s CAP * ACK :echo-message")
 	fc.send(":s CAP * ACK :message-tags")
+	fc.send(":s CAP * NAK :account-tag") // not offered
 	fc.expect(t, "CAP END")
 	fc.send(":s 001 me :Welcome")
 	fc.send(":s 005 me PREFIX=(qov)~@+ :are supported")

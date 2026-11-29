@@ -43,6 +43,8 @@ type IRCConfigChange struct {
 const (
 	CAP_ECHO_MESSAGE = "echo-message"
 	CAP_MESSAGE_TAGS = "message-tags"
+	// account=<name> on lines from users logged in to services
+	CAP_ACCOUNT_TAG = "account-tag"
 )
 
 type IRCClient struct {

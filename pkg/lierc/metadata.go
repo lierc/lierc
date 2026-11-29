@@ -84,7 +84,13 @@ func (c *IRCClient) setMetadata(target, key, value string, set bool, e *effects)
 	}
 	p := c.personFor(target)
 	p.Metadata = setKey(p.Metadata, key, value, set)
+	// the server repeats ours (the reply to our SET on every connect):
+	// only a change is saved
 	if own {
+		old, had := c.Config.Metadata[key]
+		if set && had && old == value || !set && !had {
+			return
+		}
 		c.Config.Metadata = setKey(c.Config.Metadata, key, value, set)
 		c.configChanged(e, "Metadata")
 	}

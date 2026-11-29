@@ -198,3 +198,19 @@ func TestNoMetadataWithoutCap(t *testing.T) {
 		}
 	}
 }
+
+// The server repeats our value (the reply to our SET on every connect, and
+// on JOIN): only a change is published, so the config isn't rewritten.
+func TestOwnKeyValueUnchangedNotPublished(t *testing.T) {
+	c := configClient()
+	handle(t, c, ":s 761 me me avatar * :https://a/me.png")
+	if got := changed(t, handle(t, c, ":s 761 me me avatar * :https://a/me.png")); got != "" {
+		t.Errorf("repeat published %s", got)
+	}
+	if got := changed(t, handle(t, c, ":s 766 me me avatar :Key deleted")); got == "" {
+		t.Error("removal not published")
+	}
+	if got := changed(t, handle(t, c, ":s 766 me me avatar :Key deleted")); got != "" {
+		t.Errorf("removing a missing key published %s", got)
+	}
+}

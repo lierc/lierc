@@ -1,6 +1,7 @@
 package lierc
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/ergochat/irc-go/ircmsg"
@@ -11,6 +12,28 @@ const (
 	rplKeyValue  = "761" // <client> <target> <key> <visibility> :<value>
 	rplKeyNotSet = "766" // <client> <target> <key> :<text>
 )
+
+// metadataSubs is the metadata keys we subscribe to.
+var metadataSubs = []string{"avatar"}
+
+// setupMetadata, before the JOINs, subscribes to metadataSubs (so each
+// JOIN brings its members' values) and sets ours from the config, which
+// the server forgets when we disconnect. Only when the server acked the
+// cap. c is locked.
+func (c *IRCClient) setupMetadata() {
+	if _, ok := c.ackedCaps()[CAP_METADATA]; !ok {
+		return
+	}
+	c.Send("METADATA * SUB " + strings.Join(metadataSubs, " "))
+	keys := make([]string, 0, len(c.Config.Metadata))
+	for k := range c.Config.Metadata {
+		keys = append(keys, k)
+	}
+	slices.Sort(keys)
+	for _, k := range keys {
+		c.Send("METADATA * SET " + k + " :" + c.Config.Metadata[k])
+	}
+}
 
 // onKeyValue handles 761, a key's value: the reply to our SET, or another
 // target's value when we join a channel or ask for it.

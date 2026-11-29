@@ -45,6 +45,10 @@ const (
 	CAP_MESSAGE_TAGS = "message-tags"
 	// account=<name> on lines from users logged in to services
 	CAP_ACCOUNT_TAG = "account-tag"
+	// IRCv3 metadata: avatars (and other keys) for nicks and channels
+	CAP_METADATA = "draft/metadata-2"
+	// NAMES entries as nick!user@host, for nick colours
+	CAP_USERHOST_IN_NAMES = "userhost-in-names"
 )
 
 type IRCClient struct {

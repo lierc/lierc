@@ -79,7 +79,7 @@ func (c *IRCClient) connect() {
 		KeepNick:    true, // our nick rules (registrationNickRefused), not irc-go's
 		User:        user,
 		RealName:    user,
-		RequestCaps: []string{CAP_ECHO_MESSAGE, CAP_MESSAGE_TAGS, CAP_ACCOUNT_TAG},
+		RequestCaps: []string{CAP_ECHO_MESSAGE, CAP_MESSAGE_TAGS, CAP_ACCOUNT_TAG, CAP_METADATA, CAP_USERHOST_IN_NAMES},
 		Timeout:     ircTimeout,
 		KeepAlive:   ircKeepAlive,
 		QuitMessage: quitMessage(),
@@ -190,6 +190,7 @@ func (c *IRCClient) addHandlers(conn *ircevent.Connection) {
 // whether the server echoes our messages.
 func (c *IRCClient) finishSetup() {
 	c.Registered = true
+	c.setupMetadata()
 	c.Join()
 }
 

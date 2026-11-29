@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 )
 
 func statusMetadata(c *IRCClient) map[string]map[string]string {
@@ -136,4 +137,64 @@ func TestOwnMetadataFollowsNick(t *testing.T) {
 		defer c.RUnlock()
 		return c.ClientData().Metadata["me2"]["avatar"] == "https://a/me.png"
 	})
+}
+
+// With draft/metadata-2 acked, liercd subscribes to avatar and sets ours
+// from the config before it joins, so the JOINs come with avatars.
+func TestMetadataOnConnect(t *testing.T) {
+	fastRetries(t)
+	srv := newFakeServer(t)
+	d := drain(t)
+	cfg := srv.config("me", "#a")
+	cfg.Metadata = map[string]string{"avatar": "https://a/me.png"}
+	newTestClient(t, d, cfg)
+	fc := srv.accept(t)
+	fc.register(t, "me")
+	fc.expect(t, "METADATA * SUB avatar")
+	fc.expect(t, "METADATA * SET avatar :https://a/me.png")
+	fc.expect(t, "JOIN #a")
+}
+
+// A server that refuses the cap gets no METADATA lines.
+func TestNoMetadataWithoutCap(t *testing.T) {
+	fastRetries(t)
+	srv := newFakeServer(t)
+	d := drain(t)
+	cfg := srv.config("me", "#a")
+	cfg.Metadata = map[string]string{"avatar": "https://a/me.png"}
+	newTestClient(t, d, cfg)
+	fc := srv.accept(t)
+	fc.expect(t, "CAP LS")
+	fc.send(":s CAP * LS :echo-message message-tags")
+	fc.SetReadDeadline(time.Now().Add(5 * time.Second))
+	for {
+		line, err := fc.readLine()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if caps, ok := strings.CutPrefix(line, "CAP REQ "); ok {
+			caps = strings.TrimPrefix(caps, ":")
+			if caps == "echo-message" || caps == "message-tags" {
+				fc.sendf(":s CAP * ACK :%s", caps)
+			} else {
+				fc.sendf(":s CAP * NAK :%s", caps)
+			}
+		}
+		if line == "CAP END" {
+			break
+		}
+	}
+	fc.welcome("me")
+	for {
+		line, err := fc.readLine()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.HasPrefix(line, "METADATA") {
+			t.Fatalf("sent %q", line)
+		}
+		if line == "JOIN #a" {
+			break
+		}
+	}
 }

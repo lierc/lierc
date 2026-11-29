@@ -140,6 +140,7 @@ func (c *IRCClient) connect() {
 	c.attemptDone = make(chan struct{})
 	c.cancelDial = cancel
 	c.requestedNick = ""
+	c.people = nil
 	c.regNick = config.Nick
 	c.regTries = 0
 	c.gaveUp = ""

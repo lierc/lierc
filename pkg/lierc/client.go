@@ -61,8 +61,11 @@ type IRCClient struct {
 	// on the connection's read goroutine. Guarded by c's lock.
 	pendingConfig map[string]any
 	Channels      map[string]*IRCChannel
-	User          string
-	Host          string
+	// people is what we know of each nick we share a channel with, and
+	// ours (see person), for the current connection; nil until the first
+	people map[string]*person
+	User   string
+	Host   string
 	// Registered is set once irc-go has finished registering (Connect has
 	// returned) and the connection is set up; the API's messages are
 	// refused until then
@@ -243,7 +246,12 @@ func (c *IRCClient) NicksWithPrefix(channel *IRCChannel) []string {
 	prefixes := c.prefixes()
 	names := make([]string, 0)
 	for nick, mode := range channel.Nicks {
-		names = append(names, nickPrefix(prefixes, mode)+nick)
+		name := nickPrefix(prefixes, mode) + nick
+		// nick!user@host, as NAMES under userhost-in-names, when we know it
+		if p, ok := c.people[nick]; ok && p.Userhost != "" {
+			name += "!" + p.Userhost
+		}
+		names = append(names, name)
 	}
 	return names
 }

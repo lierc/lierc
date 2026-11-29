@@ -216,14 +216,22 @@ func (c *IRCClient) onNames(m ircmsg.Message, e *effects) {
 			channel.Nicks = make(map[string][]byte, 0)
 		}
 
-		nicks := strings.Split(m.Params[3], " ")
-		for _, nick := range nicks {
-			if len(nick) > 0 {
-				if mode, ok := c.NickPrefixMode(nick[0]); ok {
-					channel.Nicks[nick[1:]] = []byte{mode}
-				} else {
-					channel.Nicks[nick] = []byte{}
-				}
+		for _, entry := range strings.Split(m.Params[3], " ") {
+			if len(entry) == 0 {
+				continue
+			}
+			modes := []byte{}
+			if mode, ok := c.NickPrefixMode(entry[0]); ok {
+				modes, entry = []byte{mode}, entry[1:]
+			}
+			// under userhost-in-names an entry is nick!user@host
+			nick, userhost := splitUserhost(entry)
+			if nick == "" {
+				continue
+			}
+			channel.Nicks[nick] = modes
+			if userhost != "" {
+				c.personFor(nick).Userhost = userhost
 			}
 		}
 	}
@@ -293,6 +301,7 @@ func (c *IRCClient) onJoin(m ircmsg.Message, e *effects) {
 	if channel, ok := c.Channels[name]; ok {
 		channel.Nicks[nick] = []byte{}
 	}
+	c.learnUserhost(m)
 }
 
 // onKick handles KICK <channel> <nick> [reason]: the kicked nick is a
@@ -304,12 +313,13 @@ func (c *IRCClient) onKick(m ircmsg.Message, e *effects) {
 	name := strings.ToLower(m.Params[0])
 	nick := m.Params[1]
 	if nick == c.currentNick() {
-		delete(c.Channels, name)
+		c.leaveChannel(name)
 		if c.removeConfigChannel(name) {
 			c.configChanged(e, "Channels")
 		}
 	} else if channel, ok := c.Channels[name]; ok {
 		delete(channel.Nicks, nick)
+		c.prunePerson(nick)
 	}
 }
 
@@ -321,12 +331,13 @@ func (c *IRCClient) onPart(m ircmsg.Message, e *effects) {
 	name := strings.ToLower(m.Params[0])
 	nick := m.Nick()
 	if nick == c.currentNick() {
-		delete(c.Channels, name)
+		c.leaveChannel(name)
 		if c.removeConfigChannel(name) {
 			c.configChanged(e, "Channels")
 		}
 	} else if channel, ok := c.Channels[name]; ok {
 		delete(channel.Nicks, nick)
+		c.prunePerson(nick)
 	}
 }
 
@@ -340,6 +351,7 @@ func (c *IRCClient) onQuit(m ircmsg.Message, e *effects) {
 			channels = append(channels, channel.Name)
 		}
 	}
+	delete(c.people, nick)
 	e.multi = multiMessage(c, m, channels)
 }
 
@@ -401,6 +413,7 @@ func (c *IRCClient) onPrivmsg(m ircmsg.Message, e *effects) {
 	if len(m.Params) < 2 {
 		return
 	}
+	c.learnUserhost(m)
 	text := m.Params[1]
 	if len(text) >= 7 && text[0:7] == "\x01VERSION" {
 		log.Printf("%v", m)
@@ -427,6 +440,7 @@ func (c *IRCClient) onNick(m ircmsg.Message, e *effects) {
 			c.configChanged(e, "Nick")
 		}
 	}
+	c.renamePerson(nick, new_nick)
 	for _, channel := range c.Channels {
 		if _, ok := channel.Nicks[nick]; ok {
 			channel.Nicks[new_nick] = channel.Nicks[nick]

@@ -138,7 +138,8 @@ func TestRegisterAndJoin(t *testing.T) {
 	})
 	nicks := data.Channels[0].Nicks
 	sort.Strings(nicks)
-	if want := []string{"@bob", "carol", "me", "~alice"}; !reflect.DeepEqual(nicks, want) {
+	// our own JOIN gave our user@host
+	if want := []string{"@bob", "carol", "me!u@h", "~alice"}; !reflect.DeepEqual(nicks, want) {
 		t.Errorf("#a nicks %q, want %q", nicks, want)
 	}
 	found := false

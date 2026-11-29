@@ -46,6 +46,9 @@ func eachHandler(add func(command string, h handler)) {
 	add(ircevent.RPL_TOPICTIME, (*IRCClient).onTopicWhoTime)
 	add("PRIVMSG", (*IRCClient).onPrivmsg)
 	add("NICK", (*IRCClient).onNick)
+	add(rplKeyValue, (*IRCClient).onKeyValue)
+	add(rplKeyNotSet, (*IRCClient).onKeyNotSet)
+	add("METADATA", (*IRCClient).onMetadata)
 }
 
 // multiMessage is m sent to the channels it affected. channels must be

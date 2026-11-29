@@ -298,6 +298,8 @@ type IRCClientData struct {
 	Status     *IRCClientStatus
 	Isupport   []string
 	CapsAcked  []string
+	// Metadata is each nick's and channel's IRCv3 metadata, by target
+	Metadata map[string]map[string]string `json:",omitempty"`
 }
 
 type IRCChannelData struct {
@@ -330,6 +332,7 @@ func (c *IRCClient) ClientData() *IRCClientData {
 		Status:     c.Status(),
 		Isupport:   isupportTokens(c.isupport()),
 		CapsAcked:  c.capsAcked(),
+		Metadata:   c.metadataData(),
 	}
 }
 
@@ -362,6 +365,13 @@ func (c *IRCClient) configChanged(e *effects, fields ...string) {
 			change.Config[f] = append([]string{}, c.Config.Channels...)
 		case "Nick":
 			change.Config[f] = c.Config.Nick
+		case "Metadata":
+			// the whole map: the saved config's key is replaced as a unit
+			md := map[string]string{}
+			for k, v := range c.Config.Metadata {
+				md[k] = v
+			}
+			change.Config[f] = md
 		}
 	}
 	e.changes = append(e.changes, change)

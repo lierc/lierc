@@ -16,6 +16,8 @@ type IRCChannel struct {
 	Name   string
 	Mode   []byte
 	Synced bool
+	// Metadata is the channel's IRCv3 metadata, while we're in it
+	Metadata map[string]string
 }
 
 func (c *IRCChannel) SetMode(action byte, mode byte) {

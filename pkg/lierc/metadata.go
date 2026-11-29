@@ -1,0 +1,118 @@
+package lierc
+
+import (
+	"strings"
+
+	"github.com/ergochat/irc-go/ircmsg"
+)
+
+// IRCv3 metadata numerics (draft/metadata-2).
+const (
+	rplKeyValue  = "761" // <client> <target> <key> <visibility> :<value>
+	rplKeyNotSet = "766" // <client> <target> <key> :<text>
+)
+
+// onKeyValue handles 761, a key's value: the reply to our SET, or another
+// target's value when we join a channel or ask for it.
+func (c *IRCClient) onKeyValue(m ircmsg.Message, e *effects) {
+	if len(m.Params) < 5 {
+		return
+	}
+	c.setMetadata(m.Params[1], m.Params[2], m.Params[4], true, e)
+}
+
+// onKeyNotSet handles 766: the reply to removing one of our keys.
+func (c *IRCClient) onKeyNotSet(m ircmsg.Message, e *effects) {
+	if len(m.Params) < 3 {
+		return
+	}
+	c.setMetadata(m.Params[1], m.Params[2], "", false, e)
+}
+
+// onMetadata handles METADATA <target> <key> <visibility> [:<value>], a
+// change by someone else; without a value the key was removed.
+func (c *IRCClient) onMetadata(m ircmsg.Message, e *effects) {
+	if len(m.Params) < 3 {
+		return
+	}
+	value, set := "", false
+	if len(m.Params) > 3 {
+		value, set = m.Params[3], true
+	}
+	c.setMetadata(m.Params[0], m.Params[1], value, set, e)
+}
+
+// setMetadata sets (or removes) target's key. A channel's is kept only
+// while we're in it. Ours (our nick, or * during registration) is the
+// server accepting what we set, so it also goes in the config, published
+// with the line. c is locked.
+func (c *IRCClient) setMetadata(target, key, value string, set bool, e *effects) {
+	if c.isChannelName(target) {
+		channel, ok := c.Channels[strings.ToLower(target)]
+		if !ok {
+			return
+		}
+		channel.Metadata = setKey(channel.Metadata, key, value, set)
+		return
+	}
+	own := target == "*" || strings.EqualFold(target, c.currentNick())
+	if own {
+		target = c.currentNick()
+	}
+	p := c.personFor(target)
+	p.Metadata = setKey(p.Metadata, key, value, set)
+	if own {
+		c.Config.Metadata = setKey(c.Config.Metadata, key, value, set)
+		c.configChanged(e, "Metadata")
+	}
+}
+
+// setKey sets or deletes key in m, making m if needed.
+func setKey(m map[string]string, key, value string, set bool) map[string]string {
+	if !set {
+		delete(m, key)
+		return m
+	}
+	if m == nil {
+		m = map[string]string{}
+	}
+	m[key] = value
+	return m
+}
+
+// metadataData is the status's Metadata: each nick's and channel's keys,
+// by target; nil when there are none. c is locked.
+func (c *IRCClient) metadataData() map[string]map[string]string {
+	var out map[string]map[string]string
+	add := func(target string, md map[string]string) {
+		if len(md) == 0 {
+			return
+		}
+		if out == nil {
+			out = map[string]map[string]string{}
+		}
+		cp := make(map[string]string, len(md))
+		for k, v := range md {
+			cp[k] = v
+		}
+		out[target] = cp
+	}
+	for nick, p := range c.people {
+		add(nick, p.Metadata)
+	}
+	for _, channel := range c.Channels {
+		add(channel.Name, channel.Metadata)
+	}
+	return out
+}
+
+// isChannelName reports whether name starts with one of the server's
+// channel prefixes (ISUPPORT CHANTYPES, # and & when it hasn't said).
+// c is locked.
+func (c *IRCClient) isChannelName(name string) bool {
+	types := "#&"
+	if t, ok := c.isupport()["CHANTYPES"]; ok {
+		types = t
+	}
+	return name != "" && strings.IndexByte(types, name[0]) != -1
+}

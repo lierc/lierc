@@ -15,6 +15,8 @@ type IRCConfig struct {
 	Alias     string
 	Channels  []string
 	Highlight []string
+	// Metadata is our own IRCv3 metadata (avatar), set on every connect
+	Metadata map[string]string `json:",omitempty"`
 }
 
 func (c *IRCConfig) Display() string {

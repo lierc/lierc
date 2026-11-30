@@ -150,7 +150,7 @@ func TestMetadataOnConnect(t *testing.T) {
 	newTestClient(t, d, cfg)
 	fc := srv.accept(t)
 	fc.register(t, "me")
-	fc.expect(t, "METADATA * SUB avatar")
+	fc.expect(t, "METADATA * SUB avatar bot color display-name homepage pronouns status")
 	fc.expect(t, "METADATA * SET avatar :https://a/me.png")
 	fc.expect(t, "JOIN #a")
 }

@@ -13,8 +13,11 @@ const (
 	rplKeyNotSet = "766" // <client> <target> <key> :<text>
 )
 
-// metadataSubs is the metadata keys we subscribe to.
-var metadataSubs = []string{"avatar"}
+// metadataSubs is the metadata keys we subscribe to: the IRCv3 registry's
+// (https://ircv3.net/registry), for nicks and channels alike (channels
+// only define avatar and display-name). The UI shows only the avatar so
+// far; the rest are kept and replayed for it all the same.
+var metadataSubs = []string{"avatar", "bot", "color", "display-name", "homepage", "pronouns", "status"}
 
 // setupMetadata, before the JOINs, subscribes to metadataSubs (so each
 // JOIN brings its members' values) and sets ours from the config, which

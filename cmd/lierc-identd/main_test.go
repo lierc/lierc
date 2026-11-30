@@ -508,3 +508,72 @@ func TestHandleLogsQueries(t *testing.T) {
 		t.Errorf("want 2 lines:\n%s", got)
 	}
 }
+
+// servePortmaps answers each read with the next body in turn, the last
+// one from then on, and counts the reads.
+func servePortmaps(t *testing.T, bodies ...string) (string, *atomic.Int32) {
+	t.Helper()
+	var reads atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		n := int(reads.Add(1)) - 1
+		w.Write([]byte(bodies[min(n, len(bodies)-1)]))
+	}))
+	t.Cleanup(srv.Close)
+	return srv.URL + "/portmap", &reads
+}
+
+func shortRetries(t *testing.T) {
+	old := retryDelays
+	retryDelays = []time.Duration{time.Millisecond, time.Millisecond, time.Millisecond}
+	t.Cleanup(func() { retryDelays = old })
+}
+
+// liercd lists a connection just after it's made; a server can ask
+// before that. A connection listed by a later read is still answered.
+func TestLookupWaitsForALateEntry(t *testing.T) {
+	shortRetries(t)
+	url, reads := servePortmaps(t, `[]`, `[]`, `[["leedo","40688","6667","192.0.2.1"]]`)
+	if u, err := lookup([]string{url}, asker, "40688", "6667"); err != nil || u != "leedo" {
+		t.Errorf("late entry: %q, %v", u, err)
+	}
+	if n := reads.Load(); n != 3 {
+		t.Errorf("read the portmap %d times, want 3", n)
+	}
+}
+
+// A connection that never shows up is NO-USER after the retries.
+func TestLookupGivesUp(t *testing.T) {
+	shortRetries(t)
+	url, reads := servePortmaps(t, `[]`)
+	if _, err := lookup([]string{url}, asker, "40688", "6667"); !errors.Is(err, errNoUser) {
+		t.Errorf("never listed: %v, want errNoUser", err)
+	}
+	if n, want := reads.Load(), int32(len(retryDelays)+1); n != want {
+		t.Errorf("read the portmap %d times, want %d", n, want)
+	}
+}
+
+// Ports that match a connection to another server won't come to match
+// by waiting: answered at once.
+func TestLookupDoesNotWaitForAnotherServersConnection(t *testing.T) {
+	shortRetries(t)
+	url, reads := servePortmaps(t, `[["leedo","40688","6667","198.51.100.7"]]`)
+	if _, err := lookup([]string{url}, asker, "40688", "6667"); !errors.Is(err, errNoUser) {
+		t.Errorf("other server's connection: %v, want errNoUser", err)
+	}
+	if n := reads.Load(); n != 1 {
+		t.Errorf("read the portmap %d times, want 1", n)
+	}
+}
+
+// The waits add up to well under a server's ident timeout (ergo's is
+// a few seconds; some servers' less).
+func TestRetryDelaysTotal(t *testing.T) {
+	var total time.Duration
+	for _, d := range retryDelays {
+		total += d
+	}
+	if total < 300*time.Millisecond || total > time.Second {
+		t.Errorf("retries wait %v in all, want 300ms to 1s", total)
+	}
+}

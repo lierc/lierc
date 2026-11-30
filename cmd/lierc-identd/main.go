@@ -104,7 +104,30 @@ func portmapURLs(mainHost, nextHost string) []string {
 
 var errNoUser = errors.New("no user")
 
-// lookup finds the user owning the connection from local to remote
+// errOtherServer is errNoUser for ports that match a connection to
+// another server: waiting won't change that, so it isn't retried.
+var errOtherServer = fmt.Errorf("%w: a connection to another server", errNoUser)
+
+// retryDelays are the waits between reads of the portmaps while a
+// connection isn't in any of them. liercd lists a connection just after
+// its TCP connect returns, and the server can ask before that, most of
+// all when many connections start at once (a liercd restart).
+var retryDelays = []time.Duration{100 * time.Millisecond, 200 * time.Millisecond, 300 * time.Millisecond}
+
+// lookup finds the user owning the connection from local to remote,
+// reading the portmaps again after each of retryDelays while it isn't
+// in any of them (lookupOnce's errNoUser), then answering errNoUser.
+func lookup(urls []string, asker netip.Addr, local, remote string) (string, error) {
+	for i := 0; ; i++ {
+		user, err := lookupOnce(urls, asker, local, remote)
+		if err != errNoUser || i == len(retryDelays) {
+			return user, err
+		}
+		time.Sleep(retryDelays[i])
+	}
+}
+
+// lookupOnce finds the user owning the connection from local to remote
 // in any of the portmaps. It returns errNoUser only when every
 // portmap was read; if one failed, it returns that failure instead,
 // since the connection may be the unreadable instance's. One with
@@ -112,10 +135,12 @@ var errNoUser = errors.New("no user")
 // as read.
 //
 // Only the server at the other end may ask (RFC 1413), so an entry
-// with the server's ip matches only a query from that ip. An older
-// liercd's entries have no ip and match on ports alone.
-func lookup(urls []string, asker netip.Addr, local, remote string) (string, error) {
+// with the server's ip matches only a query from that ip (otherwise
+// errOtherServer). An older liercd's entries have no ip and match on
+// ports alone.
+func lookupOnce(urls []string, asker netip.Addr, local, remote string) (string, error) {
 	var failed error
+	otherServer := false
 	for _, url := range urls {
 		ports, err := fetchPortmap(url)
 		noteFetch(url, err)
@@ -138,10 +163,14 @@ func lookup(urls []string, asker netip.Addr, local, remote string) (string, erro
 			// logged: a network whose ident check comes from
 			// another address would show up here
 			log.Printf("%s: asked for %s, %s, which is to %s", asker, local, remote, mapping[3])
+			otherServer = true
 		}
 	}
 	if failed != nil {
 		return "", failed
+	}
+	if otherServer {
+		return "", errOtherServer
 	}
 	return "", errNoUser
 }

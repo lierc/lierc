@@ -302,6 +302,14 @@ func (c *IRCClient) onJoin(m ircmsg.Message, e *effects) {
 		}
 	}
 	if channel, ok := c.Channels[name]; ok {
+		// someone we don't share a channel with yet: the server sends
+		// the people already here nothing of the joiner's metadata (it
+		// only promises updates), so ask for it
+		if nick != c.currentNick() && !c.knows(nick) {
+			if _, ok := c.ackedCaps()[CAP_METADATA]; ok {
+				c.Send("METADATA " + nick + " SYNC")
+			}
+		}
 		channel.Nicks[nick] = []byte{}
 	}
 	c.learnUserhost(m)

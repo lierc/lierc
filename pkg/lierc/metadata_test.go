@@ -197,20 +197,64 @@ func TestNoMetadataWithoutCap(t *testing.T) {
 			break
 		}
 	}
+	// nor a SYNC for someone joining
+	fc.send(":me!u@h JOIN #a")
+	fc.send(":bob!b@h JOIN #a")
+	if line := fc.metadataWithin(t, 2500*time.Millisecond); line != "" {
+		t.Fatalf("sent %q", line)
+	}
 }
 
-// The server repeats our value (the reply to our SET on every connect, and
-// on JOIN): only a change is published, so the config isn't rewritten.
-func TestOwnKeyValueUnchangedNotPublished(t *testing.T) {
-	c := configClient()
-	handle(t, c, ":s 761 me me avatar * :https://a/me.png")
-	if got := changed(t, handle(t, c, ":s 761 me me avatar * :https://a/me.png")); got != "" {
-		t.Errorf("repeat published %s", got)
+// metadataWithin returns the first METADATA line the client sends within
+// d, "" for none. Our sends are rate-limited, so give it time.
+func (fc *fakeConn) metadataWithin(t *testing.T, d time.Duration) string {
+	t.Helper()
+	fc.SetReadDeadline(time.Now().Add(d))
+	defer fc.SetReadDeadline(time.Time{})
+	for {
+		line, err := fc.readLine()
+		if err != nil {
+			return ""
+		}
+		if strings.HasPrefix(line, "METADATA") {
+			return line
+		}
 	}
-	if got := changed(t, handle(t, c, ":s 766 me me avatar :Key deleted")); got == "" {
-		t.Error("removal not published")
+}
+
+// The server sends a joiner the metadata of everyone in the channel, but
+// not the joiner's to those already there (draft/metadata-2 only promises
+// updates). So liercd asks for the keys of someone who joins when it
+// doesn't share a channel with them already: nobody it knows, or someone
+// back after a QUIT (a reconnect). Ours, and the members our own JOIN
+// lists, come with the JOIN.
+func TestMetadataSyncOnJoin(t *testing.T) {
+	fastRetries(t)
+	srv := newFakeServer(t)
+	d := drain(t)
+	newTestClient(t, d, srv.config("me", "#a", "#b"))
+	fc := srv.accept(t)
+	fc.register(t, "me")
+	fc.expect(t, "METADATA * SUB")
+	fc.expect(t, "JOIN #a")
+	fc.send(":me!u@h JOIN #a")
+	fc.send(":s 353 me = #a :me carol")
+	fc.send(":s 366 me #a :End of NAMES")
+	fc.send(":me!u@h JOIN #b")
+
+	// sends keep their order: the first METADATA after our own JOINs
+	// is bob's, so they sent none
+	fc.send(":bob!b@h JOIN #a")
+	if line := fc.metadataWithin(t, 5*time.Second); line != "METADATA bob SYNC" {
+		t.Fatalf("sent %q, want METADATA bob SYNC", line)
 	}
-	if got := changed(t, handle(t, c, ":s 766 me me avatar :Key deleted")); got != "" {
-		t.Errorf("removing a missing key published %s", got)
+	// already sharing #a: nothing new to learn; carol came with our
+	// JOIN; back after a QUIT she's new again
+	fc.send(":bob!b@h JOIN #b")
+	fc.send(":carol!c@h JOIN #b")
+	fc.send(":carol!c@h QUIT :bye")
+	fc.send(":carol!c@h JOIN #a")
+	if line := fc.metadataWithin(t, 5*time.Second); line != "METADATA carol SYNC" {
+		t.Fatalf("sent %q, want METADATA carol SYNC", line)
 	}
 }

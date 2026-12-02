@@ -197,12 +197,23 @@ func TestNoMetadataWithoutCap(t *testing.T) {
 			break
 		}
 	}
-	// nor a SYNC for someone joining
+	// nor a SYNC for someone joining; and, without away-notify, no WHO
+	// after the NAMES
 	fc.send(":me!u@h JOIN #a")
 	fc.send(":bob!b@h JOIN #a")
-	if line := fc.metadataWithin(t, 2500*time.Millisecond); line != "" {
-		t.Fatalf("sent %q", line)
+	fc.send(":s 353 me = #a :me bob")
+	fc.send(":s 366 me #a :End of NAMES")
+	fc.SetReadDeadline(time.Now().Add(2500 * time.Millisecond))
+	for {
+		line, err := fc.readLine()
+		if err != nil {
+			break
+		}
+		if strings.HasPrefix(line, "METADATA") || strings.HasPrefix(line, "WHO") {
+			t.Fatalf("sent %q", line)
+		}
 	}
+	fc.SetReadDeadline(time.Time{})
 }
 
 // metadataWithin returns the first METADATA line the client sends within

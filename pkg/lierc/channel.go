@@ -18,6 +18,8 @@ type IRCChannel struct {
 	Synced bool
 	// Metadata is the channel's IRCv3 metadata, while we're in it
 	Metadata map[string]string
+	// whoSent is set once the WHO after our JOIN is sent (onEndOfNames)
+	whoSent bool
 }
 
 func (c *IRCChannel) SetMode(action byte, mode byte) {

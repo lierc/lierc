@@ -12,6 +12,9 @@ import (
 type person struct {
 	Userhost string
 	Metadata map[string]string
+	// from WHO replies (presence.go) and AWAY lines: away, a bot, a
+	// registered/identified nick
+	Away, Bot, Registered bool
 }
 
 // splitUserhost splits a NAMES entry (its mode prefix already taken off)

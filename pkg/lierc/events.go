@@ -49,6 +49,10 @@ func eachHandler(add func(command string, h handler)) {
 	add(rplKeyValue, (*IRCClient).onKeyValue)
 	add(rplKeyNotSet, (*IRCClient).onKeyNotSet)
 	add("METADATA", (*IRCClient).onMetadata)
+	add(ircevent.RPL_WHOREPLY, (*IRCClient).onWhoReply)
+	add("AWAY", (*IRCClient).onAway)
+	add(ircevent.RPL_NOWAWAY, (*IRCClient).onNowAway)
+	add(ircevent.RPL_UNAWAY, (*IRCClient).onUnAway)
 }
 
 // multiMessage is m sent to the channels it affected. channels must be
@@ -248,6 +252,14 @@ func (c *IRCClient) onEndOfNames(m ircmsg.Message, e *effects) {
 	name := strings.ToLower(m.Params[1])
 	if channel, ok := c.Channels[name]; ok {
 		channel.Synced = true
+		// the first NAMES after our JOIN: who's away (away-notify keeps it
+		// current from here), unless the channel is too big to ask
+		if !channel.whoSent {
+			channel.whoSent = true
+			if _, ok := c.ackedCaps()[CAP_AWAY_NOTIFY]; ok && len(channel.Nicks) <= whoMaxMembers {
+				c.Send("WHO " + channel.Name)
+			}
+		}
 	}
 }
 
@@ -452,6 +464,10 @@ func (c *IRCClient) onNick(m ircmsg.Message, e *effects) {
 		}
 	}
 	c.renamePerson(nick, new_nick)
+	// the new nick may not be registered to them
+	if p, ok := c.people[new_nick]; ok {
+		p.Registered = false
+	}
 	for _, channel := range c.Channels {
 		if _, ok := channel.Nicks[nick]; ok {
 			channel.Nicks[new_nick] = channel.Nicks[nick]

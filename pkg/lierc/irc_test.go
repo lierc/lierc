@@ -108,6 +108,7 @@ func TestRegisterAndJoin(t *testing.T) {
 	fc.send(":s CAP * ACK :account-tag")
 	fc.send(":s CAP * NAK :draft/metadata-2")
 	fc.send(":s CAP * NAK :userhost-in-names")
+	fc.send(":s CAP * NAK :away-notify")
 	fc.expect(t, "CAP END")
 	fc.send(":s 001 me :Welcome")
 	fc.send(":s 005 me PREFIX=(qov)~@+ NETWORK=Test :are supported")
@@ -272,6 +273,7 @@ func TestErroneousFallbackShortened(t *testing.T) {
 	fc.send(":s CAP * NAK :account-tag") // not offered
 	fc.send(":s CAP * NAK :draft/metadata-2")
 	fc.send(":s CAP * NAK :userhost-in-names")
+	fc.send(":s CAP * NAK :away-notify")
 	fc.expect(t, "CAP END")
 	fc.welcome("verylongnic_")
 	waitRegistered(t, c)
@@ -321,6 +323,7 @@ func TestNickInUseAtRegistration(t *testing.T) {
 	fc.send(":s CAP * NAK :account-tag") // not offered
 	fc.send(":s CAP * NAK :draft/metadata-2")
 	fc.send(":s CAP * NAK :userhost-in-names")
+	fc.send(":s CAP * NAK :away-notify")
 	fc.expect(t, "CAP END")
 	fc.welcome("me__")
 	waitRegistered(t, c)
@@ -358,6 +361,7 @@ func TestNickCutAtRegistration(t *testing.T) {
 	fc.send(":s CAP * NAK :account-tag") // not offered
 	fc.send(":s CAP * NAK :draft/metadata-2")
 	fc.send(":s CAP * NAK :userhost-in-names")
+	fc.send(":s CAP * NAK :away-notify")
 	fc.expect(t, "CAP END")
 	fc.welcome("ninecha__")
 	waitRegistered(t, c)
@@ -845,6 +849,7 @@ func registerFallback(t *testing.T, fc *fakeConn) {
 	fc.send(":s CAP * NAK :account-tag") // not offered
 	fc.send(":s CAP * NAK :draft/metadata-2")
 	fc.send(":s CAP * NAK :userhost-in-names")
+	fc.send(":s CAP * NAK :away-notify")
 	fc.expect(t, "CAP END")
 	fc.welcome("me_")
 }
@@ -1123,6 +1128,7 @@ func TestNickResetOnReconnect(t *testing.T) {
 	fc.send(":s CAP * NAK :account-tag") // not offered
 	fc.send(":s CAP * NAK :draft/metadata-2")
 	fc.send(":s CAP * NAK :userhost-in-names")
+	fc.send(":s CAP * NAK :away-notify")
 	fc.expect(t, "CAP END")
 	fc.welcome("me")
 	waitRegistered(t, c)
@@ -1145,6 +1151,7 @@ func TestAckedCapsWhileRegistered(t *testing.T) {
 	fc.send(":s CAP * NAK :account-tag") // not offered
 	fc.send(":s CAP * NAK :draft/metadata-2")
 	fc.send(":s CAP * NAK :userhost-in-names")
+	fc.send(":s CAP * NAK :away-notify")
 	fc.expect(t, "CAP END")
 	fc.send(":s 001 me :Welcome")
 	d.waitEvent(t, "001")
@@ -1224,6 +1231,7 @@ func TestRegisteredAfterSetup(t *testing.T) {
 	fc.send(":s CAP * NAK :account-tag") // not offered
 	fc.send(":s CAP * NAK :draft/metadata-2")
 	fc.send(":s CAP * NAK :userhost-in-names")
+	fc.send(":s CAP * NAK :away-notify")
 	fc.expect(t, "CAP END")
 	fc.send(":s 001 me :Welcome")
 	fc.send(":s 005 me PREFIX=(qov)~@+ :are supported")

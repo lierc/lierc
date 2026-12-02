@@ -49,6 +49,8 @@ const (
 	CAP_METADATA = "draft/metadata-2"
 	// NAMES entries as nick!user@host, for nick colours
 	CAP_USERHOST_IN_NAMES = "userhost-in-names"
+	// AWAY lines when people we share a channel with go away or come back
+	CAP_AWAY_NOTIFY = "away-notify"
 )
 
 type IRCClient struct {
@@ -304,6 +306,9 @@ type IRCClientData struct {
 	CapsAcked  []string
 	// Metadata is each nick's and channel's IRCv3 metadata, by target
 	Metadata map[string]map[string]string `json:",omitempty"`
+	// Flags is each person's set flags from WHO and AWAY: G away, B bot,
+	// r registered
+	Flags map[string]string `json:",omitempty"`
 }
 
 type IRCChannelData struct {
@@ -337,6 +342,7 @@ func (c *IRCClient) ClientData() *IRCClientData {
 		Isupport:   isupportTokens(c.isupport()),
 		CapsAcked:  c.capsAcked(),
 		Metadata:   c.metadataData(),
+		Flags:      c.flagsData(),
 	}
 }
 

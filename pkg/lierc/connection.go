@@ -79,7 +79,7 @@ func (c *IRCClient) connect() {
 		KeepNick:    true, // our nick rules (registrationNickRefused), not irc-go's
 		User:        user,
 		RealName:    user,
-		RequestCaps: []string{CAP_ECHO_MESSAGE, CAP_MESSAGE_TAGS, CAP_ACCOUNT_TAG, CAP_METADATA, CAP_USERHOST_IN_NAMES},
+		RequestCaps: []string{CAP_ECHO_MESSAGE, CAP_MESSAGE_TAGS, CAP_ACCOUNT_TAG, CAP_METADATA, CAP_USERHOST_IN_NAMES, CAP_AWAY_NOTIFY},
 		Timeout:     ircTimeout,
 		KeepAlive:   ircKeepAlive,
 		QuitMessage: quitMessage(),

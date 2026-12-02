@@ -17,4 +17,4 @@ Postgres and sends highlight notifications) are in
 [lierc-api](https://github.com/lierc/lierc-api), the web UI in
 [relaychat-web](https://github.com/lierc/relaychat-web), and a local
 development stack in
-[lierc-docker-compose](https://github.com/lierc/lierc-docker-compose).
+[relaychat-docker-compose](https://github.com/lierc/relaychat-docker-compose).

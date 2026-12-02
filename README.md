@@ -15,6 +15,6 @@ Questions or ideas? Come talk in [#relaychat](https://relaychat.party/join/?netw
 The HTTP API, event stream and logger (which stores IRC traffic in
 Postgres and sends highlight notifications) are in
 [lierc-api](https://github.com/lierc/lierc-api), the web UI in
-[lierc-web](https://github.com/lierc/lierc-web), and a local
+[relaychat-web](https://github.com/lierc/relaychat-web), and a local
 development stack in
 [lierc-docker-compose](https://github.com/lierc/lierc-docker-compose).

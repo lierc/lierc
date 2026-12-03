@@ -6,6 +6,34 @@ import (
 	"github.com/ergochat/irc-go/ircmsg"
 )
 
+// RecordAway notes a line sent through liercd (/raw): an AWAY's message
+// (empty for a bare one) waits for the server to confirm it (onNowAway,
+// onUnAway), then it's saved in the config, so it's set again on every
+// connect. Whose away it is (the user's, or lierc-api's auto-away) is for
+// the sender to tell by the message. A refused AWAY saves nothing.
+func (c *IRCClient) RecordAway(line string) {
+	m, err := ircmsg.ParseLine(line)
+	if err != nil || !strings.EqualFold(m.Command, "AWAY") {
+		return
+	}
+	message := ""
+	if len(m.Params) > 0 {
+		message = m.Params[0]
+	}
+	c.Lock()
+	c.pendingAway = &message
+	c.Unlock()
+}
+
+// saveAway saves message (empty: not away) as the config's away, publishing
+// the change with the line being handled. c is locked.
+func (c *IRCClient) saveAway(message string, e *effects) {
+	if c.Config.Away != message {
+		c.Config.Away = message
+		c.configChanged(e, "Away")
+	}
+}
+
 // whoMaxMembers is the most members a channel can have for liercd to WHO it
 // after joining: a WHO reply is a line per member, all at once, and a big
 // one can overflow the server's send queue for us (ergo's max-sendq is
@@ -42,13 +70,21 @@ func (c *IRCClient) onAway(m ircmsg.Message, e *effects) {
 	c.personFor(nick).Away = len(m.Params) > 0
 }
 
-// onNowAway handles 306, we're now away; onUnAway 305, we're back.
+// onNowAway handles 306, we're now away: the pending AWAY's message is
+// saved (none pending: liercd restoring the saved one, which stays).
 func (c *IRCClient) onNowAway(m ircmsg.Message, e *effects) {
 	c.personFor(c.currentNick()).Away = true
+	if c.pendingAway != nil && *c.pendingAway != "" {
+		c.saveAway(*c.pendingAway, e)
+	}
+	c.pendingAway = nil
 }
 
+// onUnAway handles 305, we're back: no away saved.
 func (c *IRCClient) onUnAway(m ircmsg.Message, e *effects) {
 	c.personFor(c.currentNick()).Away = false
+	c.saveAway("", e)
+	c.pendingAway = nil
 }
 
 // flagsData is the status's Flags: each person's set flags, away (G), bot

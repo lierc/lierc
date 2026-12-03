@@ -263,6 +263,9 @@ func (m *ClientManager) HandleCommand(w http.ResponseWriter, r *http.Request) {
 		if nick, ok := requestedNick(line); ok {
 			c.RequestNick(nick)
 		}
+		// an away is saved, to set again on every connect (its change
+		// rides on the 306)
+		c.RecordAway(line)
 		// also before sending: a connection that drops after the send
 		// no longer knows its caps
 		echoAcked := c.CapEnabled("echo-message")

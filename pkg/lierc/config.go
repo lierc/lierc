@@ -17,6 +17,9 @@ type IRCConfig struct {
 	Highlight []string
 	// Metadata is our own IRCv3 metadata (avatar), set on every connect
 	Metadata map[string]string `json:",omitempty"`
+	// Away is our away message, set again on every connect; empty when
+	// not away
+	Away string `json:",omitempty"`
 }
 
 func (c *IRCConfig) Display() string {

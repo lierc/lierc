@@ -259,3 +259,17 @@ func TestManagerSinkTopics(t *testing.T) {
 		t.Errorf("status line %+v, want a 000 line, Connected, without Channels", q.items[2])
 	}
 }
+
+// A raw AWAY isn't saved until the server confirms it (306, handled by
+// the client; pkg/lierc TestAwaySavedOnConfirmation): sending it changes
+// nothing yet.
+func TestRawAwayNotSavedUntilConfirmed(t *testing.T) {
+	m := NewClientManager(discard{})
+	c := &lierc.IRCClient{Id: "c1", Config: &lierc.IRCConfig{Nick: "me"}, Registered: true}
+	m.AddClient(c)
+	w := httptest.NewRecorder()
+	m.HandleCommand(w, httptest.NewRequest("POST", "/c1/raw", strings.NewReader("AWAY :lunch")))
+	if w.Code != http.StatusOK || c.Config.Away != "" {
+		t.Fatalf("status %d, Away %q", w.Code, c.Config.Away)
+	}
+}

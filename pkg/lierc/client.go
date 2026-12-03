@@ -70,8 +70,12 @@ type IRCClient struct {
 	// people is what we know of each nick we share a channel with, and
 	// ours (see person), for the current connection; nil until the first
 	people map[string]*person
-	User   string
-	Host   string
+	// pendingAway is the message of an AWAY sent through liercd (RecordAway),
+	// saved to the config when the server confirms it (306); nil when
+	// none is waiting
+	pendingAway *string
+	User        string
+	Host        string
 	// Registered is set once irc-go has finished registering (Connect has
 	// returned) and the connection is set up; the API's messages are
 	// refused until then
@@ -375,6 +379,9 @@ func (c *IRCClient) configChanged(e *effects, fields ...string) {
 			change.Config[f] = append([]string{}, c.Config.Channels...)
 		case "Nick":
 			change.Config[f] = c.Config.Nick
+		case "Away":
+			// "" when back: the saved one is replaced, not left behind
+			change.Config[f] = c.Config.Away
 		case "Metadata":
 			// the whole map: the saved config's key is replaced as a unit
 			md := map[string]string{}

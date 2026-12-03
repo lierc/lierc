@@ -141,6 +141,7 @@ func (c *IRCClient) connect() {
 	c.cancelDial = cancel
 	c.requestedNick = ""
 	c.people = nil
+	c.pendingAway = nil
 	c.regNick = config.Nick
 	c.regTries = 0
 	c.gaveUp = ""
@@ -191,6 +192,10 @@ func (c *IRCClient) addHandlers(conn *ircevent.Connection) {
 func (c *IRCClient) finishSetup() {
 	c.Registered = true
 	c.setupMetadata()
+	// a manual away (the user's /away), which the server forgets
+	if c.Config.Away != "" {
+		c.Send("AWAY :" + c.Config.Away)
+	}
 	c.Join()
 }
 

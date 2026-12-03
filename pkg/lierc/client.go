@@ -15,6 +15,7 @@ import (
 
 	"github.com/ergochat/irc-go/ircevent"
 	"github.com/lierc/lierc/pkg/ircwire"
+	"golang.org/x/time/rate"
 )
 
 var hostname, _ = os.Hostname()
@@ -91,6 +92,8 @@ type IRCClient struct {
 	timer         *time.Timer
 	requestedNick string // the nick last sent with NICK, until it's taken
 	log           *log.Logger
+	// ctcpLimit limits our answers to CTCP requests (see answerCTCP)
+	ctcpLimit *rate.Limiter
 
 	// The current connection attempt. conn and socket are nil between
 	// attempts; attemptDone is closed once an attempt has ended and
@@ -153,6 +156,7 @@ func NewIRCClient(config *IRCConfig, Id string, sink Sink) *IRCClient {
 		Host:          hostname,
 		Id:            Id,
 		log:           log.New(ircLogOutput, Id+" ", log.LstdFlags),
+		ctcpLimit:     newCTCPLimiter(),
 	}
 
 	sink.Status(c.Status())

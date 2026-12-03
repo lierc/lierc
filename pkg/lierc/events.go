@@ -2,7 +2,6 @@ package lierc
 
 import (
 	"fmt"
-	"log"
 	"strconv"
 	"strings"
 	"time"
@@ -431,16 +430,14 @@ func (c *IRCClient) onTopicWhoTime(m ircmsg.Message, e *effects) {
 	}
 }
 
-// onPrivmsg handles PRIVMSG; it only logs CTCP VERSION requests.
+// onPrivmsg handles PRIVMSG: it learns the sender's user@host and
+// answers CTCP VERSION (answerCTCP).
 func (c *IRCClient) onPrivmsg(m ircmsg.Message, e *effects) {
 	if len(m.Params) < 2 {
 		return
 	}
 	c.learnUserhost(m)
-	text := m.Params[1]
-	if len(text) >= 7 && text[0:7] == "\x01VERSION" {
-		log.Printf("%v", m)
-	}
+	c.answerCTCP(m)
 }
 
 // onNick handles NICK, published to the channels the nick was in. Ours
